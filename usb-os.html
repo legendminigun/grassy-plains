@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>USB-OS</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  body { font-family: Consolas, "Courier New", monospace; color: #33ff66; }
+  #rain { position: fixed; inset: 0; z-index: 0; }
+  #term {
+    position: relative; z-index: 1; box-sizing: border-box;
+    width: min(900px, 94vw); height: min(600px, 88vh); margin: 6vh auto 0;
+    background: rgba(0, 12, 0, 0.82); border: 2px solid #33ff66; border-radius: 8px;
+    box-shadow: 0 0 25px #33ff6688; padding: 18px; overflow-y: auto;
+    font-size: 17px; line-height: 1.45; text-shadow: 0 0 6px #33ff66aa;
+  }
+  #out div { white-space: pre-wrap; word-break: break-word; }
+  #line { display: flex; }
+  #prompt { white-space: pre; }
+  #cmd {
+    flex: 1; background: transparent; border: 0; outline: 0; color: inherit;
+    font: inherit; text-shadow: inherit; caret-color: #33ff66;
+  }
+  .dim { opacity: 0.6; }
+  .big { font-size: 13px; line-height: 1.1; }
+  body.party #term { animation: hue 1s linear infinite; }
+  @keyframes hue { to { filter: hue-rotate(360deg); } }
+  body.shake #term { animation: shake 0.08s linear 12; }
+  @keyframes shake { 0%,100% { transform: translate(0,0); } 25% { transform: translate(-6px,3px); } 75% { transform: translate(6px,-3px); } }
+</style>
+</head>
+<body>
+<canvas id="rain"></canvas>
+<div id="term">
+  <div id="out"></div>
+  <div id="line" hidden><span id="prompt"></span><input id="cmd" autocomplete="off" spellcheck="false"></div>
+</div>
+
+<script>
+// ---------- Matrix rain ----------
+const canvas = document.getElementById('rain');
+const ctx = canvas.getContext('2d');
+const chars = 'アイウエオカキクケコサシスセソ0123456789ABCDEF$#@%&*';
+let drops = [], fontSize = 16, rainColor = '#33ff66', rainSpeed = 1;
+function resize() {
+  canvas.width = innerWidth; canvas.height = innerHeight;
+  drops = Array(Math.ceil(canvas.width / fontSize)).fill(0).map(() => Math.random() * -50);
+}
+addEventListener('resize', resize); resize();
+setInterval(() => {
+  ctx.fillStyle = 'rgba(0,0,0,0.08)';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.font = fontSize + 'px monospace';
+  drops.forEach((y, i) => {
+    ctx.fillStyle = rainColor === 'rainbow' ? `hsl(${(i * 12 + Date.now() / 10) % 360},100%,60%)` : rainColor;
+    ctx.fillText(chars[Math.floor(Math.random() * chars.length)], i * fontSize, y * fontSize);
+    if (y * fontSize > canvas.height && Math.random() > 0.975) drops[i] = 0;
+    drops[i] = y + rainSpeed;
+  });
+}, 45);
+
+// ---------- Terminal ----------
+const out = document.getElementById('out');
+const term = document.getElementById('term');
+const line = document.getElementById('line');
+const cmd = document.getElementById('cmd');
+const promptEl = document.getElementById('prompt');
+let user = localStorage.getItem('usbos-name') || 'guest';
+const history = []; let histPos = 0;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+function setPrompt() { promptEl.textContent = user + '@USB-OS:~$ '; }
+function print(text = '', cls = '') {
+  const d = document.createElement('div');
+  d.textContent = text; if (cls) d.className = cls;
+  out.appendChild(d); term.scrollTop = term.scrollHeight;
+  return d;
+}
+async function type(text, speed = 18, cls = '') {
+  const d = print('', cls);
+  for (const ch of text) { d.textContent += ch; term.scrollTop = term.scrollHeight; await sleep(speed); }
+}
+function say(text) {
+  if ('speechSynthesis' in window) { speechSynthesis.cancel(); speechSynthesis.speak(new SpeechSynthesisUtterance(text)); }
+}
+
+const logo = String.raw`
+ _   _ ____  ____         ___  ____
+| | | / ___|| __ )       / _ \/ ___|
+| | | \___ \|  _ \ _____| | | \___ \
+| |_| |___) | |_) |_____| |_| |___) |
+ \___/|____/|____/       \___/|____/ `;
+
+const jokes = [
+  'Why do programmers prefer dark mode? Because light attracts bugs.',
+  'How many programmers does it take to change a light bulb? None, that is a hardware problem.',
+  'Why did the computer go to the doctor? It had a virus!',
+  'Why was the computer cold? It left its Windows open.',
+  'What do you call a computer that sings? A Dell.',
+  'Why did the USB stick break up with the laptop? It needed more space.',
+];
+const fortunes = ['It is certain.', 'Ask again later.', 'Absolutely yes!', 'My sources say no.',
+  'Outlook good.', 'Very doubtful.', 'Signs point to yes.', 'Better not tell you now...'];
+
+const commands = {
+  help: () => {
+    print('Commands you can try:');
+    print('  hello        - say hi (out loud!)');
+    print('  name <you>   - tell USB-OS your name');
+    print('  joke         - get a random joke');
+    print('  8ball <q>    - ask the magic 8-ball a question');
+    print('  hack         - "hack" the mainframe (totally fake)');
+    print('  matrix       - full-screen Matrix mode (click to exit)');
+    print('  color <c>    - green / blue / red / pink / gold / rainbow');
+    print('  party        - PARTY MODE');
+    print('  roll         - roll a dice');
+    print('  time         - show the time');
+    print('  logo         - show the logo');
+    print('  clear        - clear the screen');
+  },
+  hello: () => { const t = `Hi ${user}! Welcome to USB-OS!`; print(t); say(t); },
+  hi: () => commands.hello(),
+  name: args => {
+    if (!args) return print('Usage: name <your name>');
+    user = args.replace(/\s+/g, '_').slice(0, 20);
+    localStorage.setItem('usbos-name', user);
+    setPrompt(); print(`Nice to meet you, ${args}!`); say(`Nice to meet you, ${args}`);
+  },
+  joke: () => { const j = jokes[Math.floor(Math.random() * jokes.length)]; print(j); say(j); },
+  '8ball': args => {
+    if (!args) return print('Ask a question! Example: 8ball will I win?');
+    const f = fortunes[Math.floor(Math.random() * fortunes.length)];
+    print('🎱 ' + f); say(f);
+  },
+  roll: () => print('🎲 You rolled a ' + (1 + Math.floor(Math.random() * 6)) + '!'),
+  time: () => print(new Date().toLocaleString()),
+  logo: () => print(logo, 'big'),
+  clear: () => { out.innerHTML = ''; },
+  color: args => {
+    const map = { green: '#33ff66', blue: '#33ccff', red: '#ff3344', pink: '#ff66cc', gold: '#ffcc33', rainbow: 'rainbow' };
+    if (!map[args]) return print('Try: color green / blue / red / pink / gold / rainbow');
+    rainColor = map[args];
+    const c = args === 'rainbow' ? '#ffffff' : map[args];
+    document.body.style.color = c; cmd.style.caretColor = c;
+    term.style.borderColor = c; term.style.boxShadow = `0 0 25px ${c}88`; term.style.textShadow = `0 0 6px ${c}aa`;
+    print('Colour changed to ' + args + '!');
+  },
+  party: () => {
+    document.body.classList.toggle('party');
+    const on = document.body.classList.contains('party');
+    rainColor = on ? 'rainbow' : '#33ff66'; rainSpeed = on ? 2 : 1;
+    print(on ? '🎉 PARTY MODE ON! (type party again to stop)' : 'Party over. Back to work.');
+    if (on) say('Party mode activated!');
+  },
+  matrix: () => {
+    term.style.display = 'none'; rainSpeed = 1.5;
+    const exit = () => { term.style.display = ''; rainSpeed = 1; cmd.focus(); removeEventListener('click', exit); removeEventListener('keydown', exit); };
+    setTimeout(() => { addEventListener('click', exit); addEventListener('keydown', exit); }, 300);
+  },
+  hack: async () => {
+    line.hidden = true;
+    const steps = ['Connecting to mainframe', 'Bypassing firewall', 'Decrypting passwords', 'Downloading cookies 🍪', 'Uploading memes'];
+    for (const s of steps) {
+      const d = print(s + ' ');
+      for (let i = 0; i <= 20; i++) { d.textContent = `${s.padEnd(24)} [${'#'.repeat(i)}${'.'.repeat(20 - i)}] ${i * 5}%`; await sleep(40 + Math.random() * 60); }
+    }
+    for (let i = 0; i < 8; i++) { print(Array.from({ length: 48 }, () => Math.random().toString(16)[2]).join(''), 'dim'); await sleep(60); }
+    document.body.classList.add('shake'); setTimeout(() => document.body.classList.remove('shake'), 1000);
+    await type('ACCESS GRANTED. Just kidding, this is all fake 😎', 30);
+    say('Access granted');
+    line.hidden = false; cmd.focus();
+  },
+};
+
+async function run(input) {
+  print(promptEl.textContent + input);
+  const [name, ...rest] = input.trim().split(/\s+/);
+  if (!name) return;
+  const fn = commands[name.toLowerCase()];
+  if (fn) await fn(rest.join(' '));
+  else print(`Unknown command: ${name}. Type "help" to see what I can do.`);
+}
+
+cmd.addEventListener('keydown', async e => {
+  if (e.key === 'Enter') {
+    const v = cmd.value; cmd.value = '';
+    if (v.trim()) { history.push(v); histPos = history.length; }
+    await run(v);
+  } else if (e.key === 'ArrowUp' && histPos > 0) {
+    cmd.value = history[--histPos]; e.preventDefault();
+  } else if (e.key === 'ArrowDown') {
+    histPos = Math.min(history.length, histPos + 1); cmd.value = history[histPos] || '';
+  }
+});
+term.addEventListener('click', () => cmd.focus());
+
+// ---------- Boot sequence ----------
+(async () => {
+  const boot = ['USB-OS BIOS v1.0', 'Detecting USB drive........ Kingston 16GB OK',
+    'Loading kernel............ OK', 'Starting Matrix engine.... OK', 'Mounting awesomeness...... OK'];
+  for (const b of boot) { await type(b, 12, 'dim'); await sleep(150); }
+  print(logo, 'big');
+  await type(`Welcome, ${user}! Type "help" to get started.`, 25);
+  setPrompt(); line.hidden = false; cmd.focus();
+})();
+</script>
+</body>
+</html>
