@@ -117,21 +117,10 @@ const fortunes = ['It is certain.', 'Ask again later.', 'Absolutely yes!', 'My s
 
 const commands = {
   help: () => {
-    print('Commands you can try:');
-    print('  hello        - say hi (out loud!)');
-    print('  name <you>   - tell USB-OS your name');
-    print('  joke         - get a random joke');
-    print('  8ball <q>    - ask the magic 8-ball a question');
-    print('  hack         - "hack" the mainframe (totally fake)');
-    print('  breach       - realistic fake hacker scroll (Esc to skip)');
-    print('  prank        - blank screen; next key = full-screen breach');
-    print('  matrix       - full-screen Matrix mode (click to exit)');
-    print('  color <c>    - green / blue / red / pink / gold / rainbow');
-    print('  party        - PARTY MODE');
-    print('  roll         - roll a dice');
-    print('  time         - show the time');
-    print('  logo         - show the logo');
-    print('  clear        - clear the screen');
+    const list = ['hello', 'name', 'joke', '8ball', 'hack', 'breach', 'prank',
+                  'matrix', 'color', 'party', 'roll', 'time', 'logo', 'clear'];
+    for (let i = 0; i < list.length; i += 4)
+      print('  ' + list.slice(i, i + 4).map(c => c.padEnd(10)).join(''));
   },
   hello: () => { const t = `Hi ${user}! Welcome to USB-OS!`; print(t); say(t); },
   hi: () => commands.hello(),
