@@ -294,9 +294,12 @@ async function ransomNote() {
   }
   print(bar);
   await type('   KEY DELETED.', 80);
+  await sleep(500);
+  await type('                                        — ' + HACKER, 60);
   await sleep(1500);
 }
 
+const HACKER = 'Y2K38.exe';
 let breachStop = false;
 async function breach() {
   line.hidden = true; breachStop = false;
@@ -327,14 +330,40 @@ async function breach() {
   term.style.borderColor = saved.border; term.style.color = saved.color; rainColor = saved.rain;
   print('');
   await type('😂 JUST KIDDING! Nothing happened. Every line above was made up by USB-OS.', 25);
-  await type('   Your computer and files are totally fine. Gotcha!', 25);
-  say('Just kidding! Gotcha!');
+  await type('   Your computer and files are totally fine.', 25);
+  await type(`   You just got pranked by ${HACKER} 😎`, 35);
+  say('Just kidding! You just got pranked by Y 2 K 38 dot exe!');
   line.hidden = false; cmd.focus();
 }
 commands.breach = breach;
 
 // prank: blank screen with a blinking cursor; the next key or click starts
 // a full-screen breach. Esc or Alt+F4 still exit, as always.
+// Secret command (not in help): live countdown to the Year 2038 bug, when
+// 32-bit Unix time overflows at 2038-01-19 03:14:07 UTC.
+commands.y2k38 = async () => {
+  line.hidden = true;
+  const end = Date.UTC(2038, 0, 19, 3, 14, 7);
+  print('  Unix time is stored as seconds since 1970-01-01 00:00:00 UTC.');
+  print('  A signed 32-bit number tops out at 2147483647 (0x7FFFFFFF).');
+  print('  That happens at 2038-01-19 03:14:07 UTC. One second later it');
+  print('  wraps to -2147483648 ... and old computers think it is 1901.');
+  print('');
+  const row = print('');
+  for (let i = 0; i < 10; i++) {
+    const now = Date.now(), left = Math.max(0, end - now);
+    const d = Math.floor(left / 864e5), h = Math.floor(left / 36e5) % 24,
+          m = Math.floor(left / 6e4) % 60, sec = Math.floor(left / 1e3) % 60;
+    const unix = Math.floor(now / 1000);
+    row.textContent = `  EPOCHALYPSE IN: ${d}d ${String(h).padStart(2,'0')}h ${String(m).padStart(2,'0')}m ${String(sec).padStart(2,'0')}s` +
+      `   |  unix=${unix}  (${(unix / 2147483647 * 100).toFixed(4)}% of the way)`;
+    await sleep(1000);
+  }
+  print('');
+  print(`  — ${HACKER} is watching the clock. ⏳`);
+  line.hidden = false; cmd.focus();
+};
+
 commands.prank = () => new Promise(resolve => {
   out.innerHTML = ''; line.hidden = true;
   document.body.classList.add('stealth');
@@ -381,7 +410,7 @@ term.addEventListener('click', () => cmd.focus());
 
 // ---------- Boot sequence ----------
 (async () => {
-  const boot = ['USB-OS BIOS v1.0', 'Detecting USB drive........ Kingston 16GB OK',
+  const boot = ['USB-OS BIOS v1.0 — built by ' + HACKER, 'Detecting USB drive........ Kingston 16GB OK',
     'Loading kernel............ OK', 'Starting Matrix engine.... OK', 'Mounting awesomeness...... OK'];
   for (const b of boot) { await type(b, 12, 'dim'); await sleep(150); }
   print(logo, 'big');
