@@ -24,6 +24,17 @@
   }
   .dim { opacity: 0.6; }
   .big { font-size: 13px; line-height: 1.1; }
+  /* prank mode: looks like a real full-screen console, not a web page */
+  body.stealth { cursor: none; }
+  body.stealth #rain { display: none; }
+  body.stealth #term {
+    width: 100vw; height: 100vh; margin: 0; border: 0; border-radius: 0;
+    box-shadow: none; text-shadow: none; background: #000; color: #c8c8c8;
+    font-size: 15px; line-height: 1.35; cursor: none;
+  }
+  body.stealth #term::-webkit-scrollbar { display: none; }
+  .blink { animation: blink 1s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
   body.party #term { animation: hue 1s linear infinite; }
   @keyframes hue { to { filter: hue-rotate(360deg); } }
   body.shake #term { animation: shake 0.08s linear 12; }
@@ -112,6 +123,7 @@ const commands = {
     print('  8ball <q>    - ask the magic 8-ball a question');
     print('  hack         - "hack" the mainframe (totally fake)');
     print('  breach       - realistic fake hacker scroll (Esc to skip)');
+    print('  prank        - blank screen; next key = full-screen breach');
     print('  matrix       - full-screen Matrix mode (click to exit)');
     print('  color <c>    - green / blue / red / pink / gold / rainbow');
     print('  party        - PARTY MODE');
@@ -279,6 +291,30 @@ async function breach() {
   line.hidden = false; cmd.focus();
 }
 commands.breach = breach;
+
+// prank: blank screen with a blinking cursor; the next key or click starts
+// a full-screen breach. Esc or Alt+F4 still exit, as always.
+commands.prank = () => new Promise(resolve => {
+  out.innerHTML = ''; line.hidden = true;
+  document.body.classList.add('stealth');
+  print('_', 'blink');
+  const go = async e => {
+    if (e.type === 'keydown' && ['Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) return;
+    removeEventListener('keydown', go, true); removeEventListener('mousedown', go, true);
+    e.preventDefault();
+    try { await document.documentElement.requestFullscreen(); } catch {}
+    const onExit = () => { if (!document.fullscreenElement) breachStop = true; };
+    document.addEventListener('fullscreenchange', onExit);
+    out.innerHTML = '';
+    await breach();
+    document.removeEventListener('fullscreenchange', onExit);
+    document.body.classList.remove('stealth');
+    term.scrollTop = term.scrollHeight;
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    resolve();
+  };
+  setTimeout(() => { addEventListener('keydown', go, true); addEventListener('mousedown', go, true); }, 800);
+});
 
 async function run(input) {
   print(promptEl.textContent + input);
