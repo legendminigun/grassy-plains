@@ -15,6 +15,7 @@
     font-size: 17px; line-height: 1.45; text-shadow: 0 0 6px #33ff66aa;
   }
   #out div { white-space: pre-wrap; word-break: break-word; }
+  #out div:empty::before { content: "\200b"; }
   #line { display: flex; }
   #line[hidden] { display: none; }
   #prompt { white-space: pre; }
@@ -257,6 +258,45 @@ function breachPhases() {
   ];
 }
 
+// Fake ransom note. The wallet address is deliberately INVALID: real bitcoin
+// (bech32) addresses can never contain the letters 'o' or 'i', and this one
+// has "gotcha" hidden inside it, so no wallet app would ever accept it.
+function fakeWallet() {
+  const ok = 'qpzry9x8f7tw0s3jn54khce6mua7l';
+  const rnd = n => Array.from({ length: n }, () => ok[R(ok.length)]).join('');
+  return 'bc1q' + rnd(9) + 'gotcha' + rnd(10) + 'lol' + rnd(8);
+}
+async function ransomNote() {
+  const wallet = fakeWallet();
+  const bar = '='.repeat(64);
+  print('');
+  for (const l of [
+    bar,
+    '   YOUR FILES HAVE BEEN ENCRYPTED',
+    bar,
+    '',
+    `   ${R(4000) + 1200} files on this computer were encrypted with AES-256.`,
+    '   The only way to recover them is with our private decryption key.',
+    '',
+    '   AMOUNT:   0.0500 BTC',
+    `   WALLET:   ${wallet}`,
+    `   VICTIM ID: ${hex(8).toUpperCase()}-${hex(4).toUpperCase()}-${hex(4).toUpperCase()}`,
+    '',
+    '   When the timer reaches zero, the key will be DELETED FOREVER.',
+    '',
+  ]) { if (breachStop) return; print(l); await sleep(90); }
+  const timer = print('');
+  for (let t = 15; t >= 0; t--) {
+    if (breachStop) return;
+    timer.textContent = `   TIME REMAINING:  00:00:${String(t).padStart(2, '0')}   ` + (t % 2 ? '■' : ' ');
+    term.scrollTop = term.scrollHeight;
+    await sleep(1000);
+  }
+  print(bar);
+  await type('   KEY DELETED.', 80);
+  await sleep(1500);
+}
+
 let breachStop = false;
 async function breach() {
   line.hidden = true; breachStop = false;
@@ -275,14 +315,15 @@ async function breach() {
     }
     await sleep(400);
   }
-  removeEventListener('keydown', stop);
   if (!breachStop) {
     document.body.classList.add('shake');
     term.style.borderColor = '#ff3344'; term.style.color = '#ff3344';
     print(''); await type('!!! SYSTEM COMPROMISED — ALL FILES ENCRYPTED !!!', 45);
-    await sleep(2500);
+    await sleep(1500);
     document.body.classList.remove('shake');
+    if (!breachStop) await ransomNote();
   }
+  removeEventListener('keydown', stop);
   term.style.borderColor = saved.border; term.style.color = saved.color; rainColor = saved.rain;
   print('');
   await type('😂 JUST KIDDING! Nothing happened. Every line above was made up by USB-OS.', 25);
